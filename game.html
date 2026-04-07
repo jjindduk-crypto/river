@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>강 건너기 게임</title>
+<style>
+    body {
+        font-family: 'Malgun Gothic', sans-serif;
+        background-color: #e0f7fa;
+        text-align: center;
+        margin: 0;
+        padding: 20px;
+        color: #333;
+    }
+    h1 { color: #006064; }
+    .rules-box {
+        background: white;
+        max-width: 600px;
+        margin: 0 auto 20px auto;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        text-align: left;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+    #game-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 15px;
+        max-width: 800px;
+        margin: 0 auto;
+        height: 250px;
+        background: #ffffff;
+        border-radius: 15px;
+        padding: 20px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    .bank {
+        flex: 1;
+        height: 100%;
+        border: 2px dashed #4dd0e1;
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        gap: 8px;
+        background: #e8f5e9;
+    }
+    #river {
+        flex: 1.2;
+        height: 100%;
+        background: #4fc3f7;
+        border-radius: 10px;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+    }
+    #boat {
+        width: 130px;
+        height: 60px;
+        background: #8d6e63;
+        border-radius: 10px 10px 30px 30px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 5px;
+        position: absolute;
+        bottom: 30px;
+        padding: 5px;
+        transition: transform 0.6s ease-in-out;
+    }
+    #boat.left { transform: translateX(-35%); }
+    #boat.right { transform: translateX(35%); }
+    .character {
+        padding: 6px 10px;
+        background: white;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        cursor: pointer;
+        user-select: none;
+        font-size: 14px;
+        box-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+        transition: transform 0.1s;
+    }
+    .character:hover { background: #f5f5f5; transform: scale(1.05); }
+    .action-btn {
+        padding: 10px 20px;
+        font-size: 15px;
+        font-weight: bold;
+        cursor: pointer;
+        border: none;
+        border-radius: 5px;
+        background: #00838f;
+        color: white;
+        margin: 10px;
+        transition: background 0.2s;
+    }
+    .action-btn:hover { background: #006064; }
+    #status-msg {
+        font-size: 18px;
+        font-weight: bold;
+        color: #d32f2f;
+        min-height: 25px;
+        margin-top: 15px;
+    }
+</style>
+</head>
+<body>
+
+    <h1>🚣 강 건너기 두뇌 퍼즐</h1>
+    
+    <div class="rules-box">
+        <strong>[게임 규칙]</strong><br>
+        1. <strong>배 이동:</strong> 배에는 최대 2명이 탈 수 있으며, 어른(엄마, 아빠, 경찰관)이 최소 1명 탑승해야 강을 건널 수 있습니다.<br>
+        2. <strong>아빠의 위협:</strong> 엄마가 같은 장소에 없으면, 아빠가 딸을 때립니다.<br>
+        3. <strong>엄마의 위협:</strong> 아빠가 같은 장소에 없으면, 엄마가 아들을 때립니다.<br>
+        4. <strong>범죄자의 위협:</strong> 경찰관이 같은 장소에 없으면, 범죄자가 다른 사람을 때립니다.<br>
+        * 캐릭터를 클릭하면 배에 타거나 내릴 수 있습니다. 모두를 무사히 오른쪽 강둑으로 옮기세요!
+    </div>
+
+    <div id="game-container">
+        <div id="left-bank" class="bank"></div>
+        <div id="river">
+            <button class="action-btn" onclick="moveBoat()">🛶 강 건너기</button>
+            <div id="boat" class="left"></div>
+        </div>
+        <div id="right-bank" class="bank"></div>
+    </div>
+
+    <div id="status-msg"></div>
+    <button class="action-btn" style="background:#e65100;" onclick="initGame()">🔄 처음부터 다시하기</button>
+
+<script>
+    // 캐릭터 초기 데이터 설정
+    const allCharacters = [
+        { id: 'M', name: '👩 엄마', isAdult: true },
+        { id: 'F', name: '👨 아빠', isAdult: true },
+        { id: 'D1', name: '👧 딸1', isAdult: false },
+        { id: 'D2', name: '👧 딸2', isAdult: false },
+        { id: 'S1', name: '👦 아들1', isAdult: false },
+        { id: 'S2', name: '👦 아들2', isAdult: false },
+        { id: 'P', name: '👮 경찰관', isAdult: true },
+        { id: 'C', name: '🦹 범죄자', isAdult: false }
+    ];
+
+    let state = {
+        left: [],
+        right: [],
+        boat: [],
+        boatPos: 'left', // 'left' or 'right'
+        gameOver: false
+    };
+
+    function initGame() {
+        state.left = [...allCharacters];
+        state.right = [];
+        state.boat = [];
+        state.boatPos = 'left';
+        state.gameOver = false;
+        document.getElementById('status-msg').innerText = "";
+        document.getElementById('status-msg').style.color = "#d32f2f";
+        render();
+    }
+
+    // 규칙 검사 로직
+    function checkRules(group) {
+        if (group.length === 0) return null;
+        
+        let hasM = group.some(c => c.id === 'M');
+        let hasF = group.some(c => c.id === 'F');
+        let hasP = group.some(c => c.id === 'P');
+        let hasC = group.some(c => c.id === 'C');
+        let hasD = group.some(c => c.id === 'D1' || c.id === 'D2');
+        let hasS = group.some(c => c.id === 'S1' || c.id === 'S2');
+
+        if (hasF && !hasM && hasD) return "💥 게임 오버! 아빠가 엄마 없이 딸과 함께 있습니다.";
+        if (hasM && !hasF && hasS) return "💥 게임 오버! 엄마가 아빠 없이 아들과 함께 있습니다.";
+        if (hasC && !hasP && group.length > 1) return "💥 게임 오버! 범죄자가 경찰관 없이 다른 사람과 함께 있습니다.";
+
+        return null;
+    }
+
+    function evaluateGameState() {
+        let failMsg = checkRules(state.left) || checkRules(state.right) || checkRules(state.boat);
+        if (failMsg) {
+            state.gameOver = true;
+            document.getElementById('status-msg').innerText = failMsg;
+        } else if (state.right.length === 8) {
+            state.gameOver = true;
+            document.getElementById('status-msg').innerText = "🎉 축하합니다! 모두가 무사히 강을 건넜습니다!";
+            document.getElementById('status-msg').style.color = "#2e7d32";
+        }
+    }
+
+    // 캐릭터 이동 처리
+    function moveCharacter(charId, fromLocation) {
+        if (state.gameOver) return;
+
+        let charIndex = state[fromLocation].findIndex(c => c.id === charId);
+        let character = state[fromLocation][charIndex];
+
+        // 강둑에서 배로 이동
+        if (fromLocation === 'left' || fromLocation === 'right') {
+            if (state.boatPos !== fromLocation) {
+                alert("배가 반대편에 있습니다!");
+                return;
+            }
+            if (state.boat.length >= 2) {
+                alert("배에는 최대 2명까지만 탈 수 있습니다.");
+                return;
+            }
+            state[fromLocation].splice(charIndex, 1);
+            state.boat.push(character);
+        } 
+        // 배에서 강둑으로 이동
+        else if (fromLocation === 'boat') {
+            state.boat.splice(charIndex, 1);
+            state[state.boatPos].push(character);
+        }
+
+        evaluateGameState();
+        render();
+    }
+
+    // 배 이동 처리
+    function moveBoat() {
+        if (state.gameOver) return;
+        
+        if (state.boat.length === 0) {
+            alert("배가 비어있습니다. 건널 수 없습니다!");
+            return;
+        }
+
+        let hasAdult = state.boat.some(c => c.isAdult);
+        if (!hasAdult) {
+            alert("아이들이나 범죄자끼리는 강을 건널 수 없습니다. 어른이 필요합니다!");
+            return;
+        }
+
+        state.boatPos = state.boatPos === 'left' ? 'right' : 'left';
+        
+        evaluateGameState();
+        render();
+    }
+
+    // 화면 그리기
+    function render() {
+        const createHTML = (charArray, location) => {
+            return charArray.map(c => 
+                `<div class="character" onclick="moveCharacter('${c.id}', '${location}')">${c.name}</div>`
+            ).join('');
+        };
+
+        document.getElementById('left-bank').innerHTML = createHTML(state.left, 'left');
+        document.getElementById('right-bank').innerHTML = createHTML(state.right, 'right');
+        document.getElementById('boat').innerHTML = createHTML(state.boat, 'boat');
+        document.getElementById('boat').className = state.boatPos; // 'left' or 'right' class 적용
+    }
+
+    // 게임 시작
+    initGame();
+</script>
+
+</body>
+</html>
